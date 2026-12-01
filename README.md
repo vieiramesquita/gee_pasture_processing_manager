@@ -45,33 +45,38 @@ Este roadmap define os próximos passos para a automação total "Hands-Free", i
 - [ ] Integrar o Rclone para acionar o download (sync) da pasta no Google Drive/Google Cloud Storage assim que as tarefas terminarem no GEE.
 
 🟡 Fase 5: Moisaico e filtragem multidimensional com GDAL/Scipy
-- [x] Implementar mosaico automático via gdalbuildvrt e gdal_translate.
+- [ ] Implementar mosaico automático via gdalbuildvrt e gdal_translate.
 
-- [x] Aplicar o Filtro Multidimensional de Mediana (3x3x5) usando Scipy para suavização espectro-temporal.
+- [ ] Aplicar o Filtro Multidimensional de Mediana (3x3x5) usando Scipy para suavização espectro-temporal.
 
 🟡 Fase 6: Otimização de Limiar (Soft-to-Hard)
-- [ ] Cálculo automático de métricas de precisão de modelo (AUROC, Precision/Recall AUC).
+- [ ] Cálculo automático de métricas de precisão (AUROC, Precision/Recall AUC).
 
 - [ ] Definição do ponto de corte ideal (Cutting Point) via Youden's J Statistic.
 
-🔴 Fase 7: Auditoria por IA - Gemma (Ou Gemini/Claude) + OpenInterpreter
-- [ ] Geração de relatórios automáticos (Número de arquivos, erros obtidos no processamento, acurácia do mapa, etc.) de área por Tile, Bioma e País.
+🔴 Fase 7: Auditoria por IA (Gemma + OpenInterpreter)
+- [ ] Geração de relatórios automáticos de área por Tile, Bioma e País.
 
 - [ ] Auditoria de consistência temporal e espacial por LLM Local.
 
 - [ ]  Alertas automáticos via Telegram/Email em caso de inconsistências.
 
 ## 📂 Visão Geral dos Ficheiros
-app.py: Servidor API e despachante de tarefas multisensor.
-
-core.py: Infraestrutura de base de dados, logs e persistência de settings.
-
-scheduler.py: O Gatekeeper que controla o fluxo entre a fila local e a nuvem.
-
-engine_s2_c4.py: Motor de classificação Sentinel-2.
-
-engine_ls_c11_year.py: Motor Landsat Anual.
-
-engine_ls_c11_decade.py: Motor Landsat Decadal.
+- `src/app.py`: Servidor API (FastAPI) e despachante de tarefas multisensor.
+- `src/core.py`: Infraestrutura de base de dados SQLite, logs e persistência de settings.
+- `src/scheduler.py`: Gatekeeper que controla o fluxo entre a fila local e a nuvem GEE.
+- `src/index.html`: Dashboard web de monitoramento e submissão.
+- `src/trigger_pipeline.py`: Sentinela para disparo pós-processamento.
+- `src/engine_s2_c4.py`: Motor de classificação Sentinel-2 C4.
+- `src/engine_s2_c5.py`: Motor de classificação Sentinel-2 C5.
+- `src/engine_s2_c5_v2_main.py`: Motor de classificação Sentinel-2 C5 v2 Main.
+- `src/engine_s2_cenargen_v2_base.py`: Motor de classificação Sentinel-2 Cenargen v2 Base.
+- `src/engine_ls_c11_year.py`: Motor Landsat C11 Anual.
+- `src/engine_ls_c11_decade.py`: Motor Landsat C11 Decadal.
+- `src/engine_ls_c11_32dayMosaic_year.py`: Motor Landsat C11 Mosaicos 32 dias (Anual).
+- `src/engine_ls_c11_32dayMosaic_decade.py`: Motor Landsat C11 Mosaicos 32 dias (Decadal).
+- `src/engine_ls_c11_32dayMosaic_decade_v2.py`: Motor Landsat C11 Mosaicos 32 dias v2 (Decadal).
+- `src/engine_ls_c11_v2_decade.py`: Motor Landsat C11 v2 Multiprobabilidade (Decadal).
+- `src/engine_ls_c12_pasture_discrimination.py`: Motor Landsat C12 Pasture Discrimination (Anual).
 
 Desenvolvido para fluxos de trabalho MapBiomas Pastagem.

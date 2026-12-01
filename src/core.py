@@ -2,13 +2,15 @@
 
 import sqlite3
 import json
+from pathlib import Path
 import ee
 from loguru import logger
 
-DB_FILE = "tasks_state.db"
+BASE_DIR = Path(__file__).resolve().parent
+DB_FILE = str(BASE_DIR / "tasks_state.db")
 GEE_URL = 'https://earthengine-highvolume.googleapis.com'
 
-logger.add("app.log", rotation="500 MB", level="INFO")
+logger.add(str(BASE_DIR / "app.log"), rotation="500 MB", level="INFO")
 
 def init_gee(project_name=None):
     if not project_name:

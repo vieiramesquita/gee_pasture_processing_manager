@@ -62,8 +62,22 @@
                     <select id="engineSelector"
                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition-all bg-white text-sm">
                         <option value="s2_c4">Sentinel 2 C4 (Anual - Cartas IBGE)</option>
+                        <option value="s2_c5">Sentinel 2 C5 (Anual - Cartas IBGE)</option>
+                        <option value="s2_c5_v2_main">Sentinel 2 C5 v2 Main (Anual - Cartas IBGE)</option>
+                        <option value="s2_cenargen_v2_base">Sentinel 2 Cenargen v2 Base (Anual - Cartas IBGE)</option>
                         <option value="ls_c11_year">Landsat C11 (Anual - Grades WRS)</option>
                         <option value="ls_c11_decade">Landsat C11 (Decadal - Grades WRS)</option>
+                        <option value="ls_c11_32dayMosaic_year">Landsat C11 32 day Mosaics (Anual - Grades WRS)</option>
+                        <option value="ls_c11_32dayMosaic_decade">Landsat C11 32 day Mosaics (Decadal - Grades WRS)
+                        </option>
+                        <option value="ls_c11_32dayMosaic_decade_v2">Landsat C11 32 day Mosaics v2 (Decadal - Grades
+                            WRS)
+                        </option>
+                        <option value="ls_c11_v2_decade">Landsat C11 v2 - Multiprobabilidade (Decadal - Grades WRS)
+                        </option>
+                        <option value="ls_c12_pasture_discrimination">Landsat C12 Pasture Discrimination (Anual - Grades
+                            WRS)
+                        </option>
                     </select>
                 </div>
 
@@ -139,7 +153,7 @@
 
             <h2 class="text-sm font-bold uppercase tracking-wider mb-4 mt-8 text-slate-400">Consumo de Recursos
                 (Billing)</h2>
-            <div class="grid grid-cols-3 gap-4 mb-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-l-4 border-l-indigo-500">
                     <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Total EECU-Seconds</div>
                     <div class="text-2xl font-black text-slate-800 mt-1" id="usage-seconds">0.00</div>
@@ -152,6 +166,16 @@
                     <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Custo Estimado (USD)
                     </div>
                     <div class="text-2xl font-black text-emerald-600 mt-1">$ <span id="usage-cost">0.00</span></div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 border-l-4 border-l-amber-500">
+                    <div class="flex items-center justify-between">
+                        <div class="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Custo Médio / Tarefa
+                        </div>
+                        <i class="fa-solid fa-calculator text-amber-500 opacity-60 text-xs"></i>
+                    </div>
+                    <div class="text-2xl font-black text-amber-600 mt-1">$ <span id="usage-avg-cost">0.00</span></div>
+                    <div class="text-[10px] text-slate-400 mt-0.5 truncate" id="usage-avg-detail">Aguardando dados...
+                    </div>
                 </div>
             </div>
         </header>
@@ -172,11 +196,15 @@
                                     onclick="toggleSort('retries')">
                                     Retries <i id="sort-icon-retries" class="fa-solid fa-sort ml-1 opacity-50"></i>
                                 </th>
+                                <th class="py-4 px-6 text-xs font-bold text-slate-500 uppercase text-right cursor-pointer hover:text-emerald-600 transition-colors"
+                                    onclick="toggleSort('cost')">
+                                    Custo / Consumo <i id="sort-icon-cost" class="fa-solid fa-sort ml-1 opacity-50"></i>
+                                </th>
                             </tr>
                         </thead>
                         <tbody id="taskTableBody" class="divide-y divide-slate-100 text-sm">
                             <tr>
-                                <td colspan="4" class="py-20 text-center text-slate-400">Aguardando dados...</td>
+                                <td colspan="5" class="py-20 text-center text-slate-400">Aguardando dados...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -202,7 +230,9 @@
 
             document.querySelectorAll('th i').forEach(icon => icon.className = 'fa-solid fa-sort ml-1 opacity-50');
             const activeIcon = document.getElementById(`sort-icon-${column}`);
-            activeIcon.className = `fa-solid fa-sort-${sortAsc ? 'up' : 'down'} ml-1 text-emerald-600 opacity-100`;
+            if (activeIcon) {
+                activeIcon.className = `fa-solid fa-sort-${sortAsc ? 'up' : 'down'} ml-1 text-emerald-600 opacity-100`;
+            }
 
             loadDashboard();
         }
@@ -245,14 +275,24 @@
                 document.getElementById('count-failed').innerText = data.stats.ERROR || 0;
                 document.getElementById('count-cancelled').innerText = data.stats.CANCELLED || 0;
 
-                // 🟢 Novos campos de custo
+                // 🟢 Campos de custo e billing
                 document.getElementById('usage-seconds').innerText = data.usage.seconds.toLocaleString();
                 document.getElementById('usage-hours').innerText = data.usage.hours.toLocaleString();
                 document.getElementById('usage-cost').innerText = data.usage.cost.toFixed(2);
 
+                const avgCost = Number(data.usage.avg_cost) || 0;
+                const avgFormatted = (avgCost < 0.01 && avgCost > 0) ? avgCost.toFixed(4) : avgCost.toFixed(3);
+                document.getElementById('usage-avg-cost').innerText = avgFormatted;
+
+                const tasksCounted = data.usage.tasks_counted || 0;
+                const avgSec = data.usage.avg_seconds || 0;
+                document.getElementById('usage-avg-detail').innerText = tasksCounted > 0
+                    ? `${tasksCounted} tarefa${tasksCounted > 1 ? 's' : ''} (~${Math.round(avgSec).toLocaleString()} EECU-s)`
+                    : 'Nenhuma tarefa finalizada';
+
                 const tbody = document.getElementById('taskTableBody');
                 if (!data.tasks.length) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-20 text-center text-slate-300">Nenhum processamento ativo.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-20 text-center text-slate-300">Nenhum processamento ativo.</td></tr>';
                     return;
                 }
 
@@ -262,7 +302,9 @@
                         let valA = a[currentSortCol];
                         let valB = b[currentSortCol];
 
-                        if (currentSortCol === 'retries') {
+                        if (currentSortCol === 'retries' || currentSortCol === 'cost' || currentSortCol === 'usage_seconds') {
+                            valA = Number(valA) || 0;
+                            valB = Number(valB) || 0;
                             return sortAsc ? valA - valB : valB - valA;
                         } else {
                             valA = (valA || '').toString();
@@ -280,6 +322,29 @@
                     else if (t.state === 'IN_QUEUE') badgeClass = 'bg-yellow-100 text-yellow-700 border border-yellow-200';
                     else if (t.state === 'CANCELLED') badgeClass = 'bg-slate-200 text-slate-700 border border-slate-300';
 
+                    const costVal = Number(t.cost) || 0;
+                    const usageSec = Number(t.usage_seconds) || 0;
+                    let costHtml = '';
+
+                    if (costVal > 0 || usageSec > 0) {
+                        const costFormatted = costVal < 0.01 && costVal > 0 ? costVal.toFixed(4) : costVal.toFixed(3);
+                        costHtml = `
+                            <div class="text-right">
+                                <span class="font-bold text-emerald-600 font-mono text-xs">$ ${costFormatted}</span>
+                                <div class="text-[10px] text-slate-400 font-mono">${usageSec.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} EECU-s</div>
+                            </div>
+                        `;
+                    } else if (t.state === 'RUNNING') {
+                        costHtml = `
+                            <div class="text-right text-blue-500 text-xs font-mono">
+                                <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i>
+                                <span class="text-[11px] ml-1">Medindo...</span>
+                            </div>
+                        `;
+                    } else {
+                        costHtml = `<div class="text-right text-slate-300 font-mono text-xs">$ 0.00</div>`;
+                    }
+
                     return `
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="py-4 px-6 font-semibold text-slate-700">${t.name}</td>
@@ -288,6 +353,7 @@
                             <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase ${badgeClass}">${t.state}</span>
                         </td>
                         <td class="py-4 px-6 text-center text-slate-600 font-bold">${t.retries || 0}</td>
+                        <td class="py-4 px-6">${costHtml}</td>
                     </tr>`;
                 }).join('');
             } catch (e) { console.error(e); }

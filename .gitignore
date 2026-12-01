@@ -1,12 +1,36 @@
 # Dados e Logs locais
 *.db
+*.sqlite
+*.sqlite3
 *.log
 app.log
 
 # Python
 __pycache__/
+*.py[cod]
 .venv/
+venv/
+
+# Segredos e Credenciais
 .env
+.env.*
+*.pem
+*.key
+*.pfx
+credentials.json
+service*account*.json
+
+# Backups e temporários locais
+*_bkp.py
+*_old.py
+*.bak
+
+# Arquivos internos de agente
+.agents/
+skills/
+PROJECT_DECISIONS.md
+HANDOFF_*.md
 
 # Sistema
 .DS_Store
+Thumbs.db

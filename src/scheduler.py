@@ -4,7 +4,7 @@ import ee, time, core
 from core import save_state, logger
 
 # --- CONFIGURAÇÕES DE CONTROLE ---
-MAX_GEE_SLOTS = 40     # Limite de tarefas registradas no GEE (Submissão)
+MAX_GEE_SLOTS = 20     # Limite de tarefas registradas no GEE (Submissão)
 SLEEP_TIME = 30        # Intervalo entre checagens globais
 
 # 🟢 LISTA DE ERROS FATAIS RESTAURADA
@@ -24,7 +24,7 @@ def check_status(gee_id):
         if op:
             metadata = op.get("metadata", {})
             state = metadata.get("state", "UNKNOWN")
-            usage = metadata.get("batchEecuUsageSeconds", 0) # Coleta EECU-seconds
+            usage = float(metadata.get("batchEecuUsageSeconds") or 0) # Coleta EECU-seconds
             error = op.get("error", {}).get("message", "")
             
             # Mapeamento robusto de estados terminais
@@ -56,7 +56,13 @@ def scheduler(submit_fn):
                 err_msg_clean = (error or "").lower()
                 is_fatal = any(fatal.lower() in err_msg_clean for fatal in FATAL_ERRORS)
                 
-                if not is_fatal and task.get("retries", 0) < 3:
+                if not is_fatal and task.get("retries", 0) < 5:
+                    # 🟢 Se o erro for 'Computed value is too large' / estouro de reduceRegions, ativa a subamostragem balanceada no retry
+                    if "computed value is too large" in err_msg_clean or "reduceregions" in err_msg_clean or "user memory limit" in err_msg_clean:
+                        logger.warning(f"⚠️ Estouro de memória ('Computed value is too large') detectado em {task['name']}. Ativando amostragem balanceada (limit_samples=True) no retry.")
+                        if isinstance(task.get("config"), dict):
+                            task["config"]["limit_samples"] = True
+
                     logger.info(f"♻️ Falha temporária. Retornando {task['name']} para fila interna.")
                     task["state"], task["gee_id"] = "IN_QUEUE", None
                     task["retries"] += 1

@@ -241,13 +241,24 @@ def submit_task(task_config):
 
     landsatWRSPath = grid[1:4]
     landsatWRSRow = grid[4:7]
-    outname = f"br_pasture_lapig_col10_v4_{landsatWRSPath}_{landsatWRSRow}_Y{year}"
+    outname = f"br_pasture_lapig_col11_v4_{landsatWRSPath}_{landsatWRSRow}_Y{year}"
 
-    task = ee.batch.Export.image.toDrive(
-        image=image, description=outname, 
-        fileNamePrefix=f"mapbiomas_pasture_c11_v1/{outname}",
-        folder="MAPBIOMAS_TEST_PASTURE",
-        region=ROI, scale=30, maxPixels=1e13, crs="EPSG:4326"
+    # task = ee.batch.Export.image.toDrive(
+    #     image=image, description=outname, 
+    #     fileNamePrefix=f"mapbiomas_pasture_c11_v1/{outname}",
+    #     folder="MAPBIOMAS_TEST_PASTURE",
+    #     region=ROI, scale=30, maxPixels=1e13, crs="EPSG:4326"
+    # )
+
+    task = ee.batch.Export.image.toCloudStorage(
+        image=image,
+        description=outname,
+        bucket="mapbiomas-public-temp",
+        fileNamePrefix=f"COLECAO/LANDSAT/PASTURE/C11_LS_v1_1/{outname}",
+        region=ROI,
+        scale=30,
+        maxPixels=1e13,
+        crs="EPSG:4326"
     )
 
     task.start()
