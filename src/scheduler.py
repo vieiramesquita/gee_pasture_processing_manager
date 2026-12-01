@@ -77,7 +77,8 @@ def scheduler(submit_fn):
         available = MAX_GEE_SLOTS - current_active_slots
         
         if available > 0 and internal_queue:
-            to_submit = internal_queue[:available]
+            cancelled_now = core.get_cancelled_names()
+            to_submit = [t for t in internal_queue if t['name'] not in cancelled_now][:available]
             for task in to_submit:
                 logger.info(f"📤 Submetendo ao GEE: {task['name']}")
                 new_gee = submit_fn(task["config"])
@@ -87,8 +88,13 @@ def scheduler(submit_fn):
                     internal_queue.remove(task)
                 time.sleep(1)
 
-        # 3. Persistência Final
-        save_state(updated_active + others + internal_queue)
+        # 3. Persistência Final (preserva cancelamentos feitos durante o ciclo)
+        cancelled_now = core.get_cancelled_names()
+        final_tasks = updated_active + others + internal_queue
+        for t in final_tasks:
+            if t["name"] in cancelled_now:
+                t["state"] = "CANCELLED"
+        save_state(final_tasks)
         
         # Encerra o loop se não houver mais nada pendente
         if not internal_queue and not [t for t in updated_active if t['state'] == 'RUNNING']:

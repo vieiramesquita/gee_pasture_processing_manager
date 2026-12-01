@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from typing import List
 from pathlib import Path
 from fastapi.responses import HTMLResponse
+import ee
 import uvicorn
 import core, scheduler
 import threading # 🟢 Adicionado para controlo de processo único
@@ -140,6 +141,49 @@ def summary():
         }
     }
 
+def _cancel_tasks_in_gee_and_db(target_tasks):
+    """Cancela operações ativas no GEE (quando possuem gee_id) e marca CANCELLED no SQLite."""
+    if not target_tasks:
+        return {"cancelled": 0, "gee_errors": 0}
+
+    project = core.get_setting("gee_project")
+    has_gee_tasks = any(t.get("gee_id") for t in target_tasks)
+    if has_gee_tasks and project:
+        core.init_gee(project)
+
+    gee_errors = 0
+    cancelled_names = []
+    for t in target_tasks:
+        gee_id = t.get("gee_id")
+        if gee_id:
+            try:
+                ee.data.cancelOperation(f"projects/earthengine-legacy/operations/{gee_id}")
+                logger.info(f"🛑 Tarefa cancelada no GEE: {t['name']} ({gee_id})")
+            except Exception as exc:
+                gee_errors += 1
+                logger.warning(f"⚠️ Falha ao cancelar {t['name']} ({gee_id}) no GEE: {exc}")
+        cancelled_names.append(t["name"])
+
+    core.mark_tasks_cancelled(cancelled_names)
+    return {"cancelled": len(cancelled_names), "gee_errors": gee_errors}
+
+@app.post("/api/tasks/{task_name}/cancel")
+def cancel_task(task_name: str):
+    tasks = core.load_state()
+    targets = [
+        t for t in tasks
+        if t["name"] == task_name and t.get("state") in ("IN_QUEUE", "RUNNING", "PENDING")
+    ]
+    result = _cancel_tasks_in_gee_and_db(targets)
+    return {"message": f"Tarefa {task_name} cancelada.", **result}
+
+@app.post("/api/tasks/cancel-all")
+def cancel_all_tasks():
+    tasks = core.load_state()
+    targets = [t for t in tasks if t.get("state") in ("IN_QUEUE", "RUNNING", "PENDING")]
+    result = _cancel_tasks_in_gee_and_db(targets)
+    return {"message": f"{result['cancelled']} tarefa(s) cancelada(s).", **result}
+
 @app.delete("/api/clear")
 def clear():
     core.save_state([])
@@ -151,4 +195,4 @@ def home():
     with open(index_path, "r", encoding="utf-8") as f: return f.read()
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8000)

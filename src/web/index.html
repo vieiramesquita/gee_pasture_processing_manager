@@ -117,14 +117,20 @@
                     <h2 class="text-3xl font-bold text-slate-800">Monitoramento</h2>
                     <p class="text-slate-500 mt-1 italic">Status das exportações integradas ao MapBiomas Pastagem.</p>
                 </div>
-                <div
-                    class="text-sm text-slate-400 flex items-center gap-2 bg-white px-3 py-1.5 rounded-full shadow-sm border border-slate-200">
-                    <span class="relative flex h-2 w-2">
-                        <span
-                            class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                    </span>
-                    Live
+                <div class="flex items-center gap-3">
+                    <button id="cancelAllBtn" type="button"
+                        class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors flex items-center gap-2 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-skull"></i> Matar Todas Ativas
+                    </button>
+                    <div
+                        class="text-sm text-slate-400 flex items-center gap-2 bg-white px-3 py-1.5 rounded-full shadow-sm border border-slate-200">
+                        <span class="relative flex h-2 w-2">
+                            <span
+                                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        </span>
+                        Live
+                    </div>
                 </div>
             </div>
 
@@ -200,11 +206,12 @@
                                     onclick="toggleSort('cost')">
                                     Custo / Consumo <i id="sort-icon-cost" class="fa-solid fa-sort ml-1 opacity-50"></i>
                                 </th>
+                                <th class="py-4 px-6 text-xs font-bold text-slate-500 uppercase text-center">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="taskTableBody" class="divide-y divide-slate-100 text-sm">
                             <tr>
-                                <td colspan="5" class="py-20 text-center text-slate-400">Aguardando dados...</td>
+                                <td colspan="6" class="py-20 text-center text-slate-400">Aguardando dados...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -290,9 +297,13 @@
                     ? `${tasksCounted} tarefa${tasksCounted > 1 ? 's' : ''} (~${Math.round(avgSec).toLocaleString()} EECU-s)`
                     : 'Nenhuma tarefa finalizada';
 
+                const activeCount = (data.stats.RUNNING || 0) + (data.stats.IN_QUEUE || 0);
+                const cancelAllBtn = document.getElementById('cancelAllBtn');
+                cancelAllBtn.disabled = activeCount === 0;
+
                 const tbody = document.getElementById('taskTableBody');
                 if (!data.tasks.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="py-20 text-center text-slate-300">Nenhum processamento ativo.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="py-20 text-center text-slate-300">Nenhum processamento ativo.</td></tr>';
                     return;
                 }
 
@@ -345,6 +356,15 @@
                         costHtml = `<div class="text-right text-slate-300 font-mono text-xs">$ 0.00</div>`;
                     }
 
+                    const isCancellable = t.state === 'RUNNING' || t.state === 'IN_QUEUE';
+                    const actionHtml = isCancellable
+                        ? `<button type="button" data-cancel-task="${t.name}"
+                                class="cancel-task-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-colors"
+                                title="Cancelar tarefa ${t.name}">
+                                <i class="fa-solid fa-skull"></i> Matar
+                           </button>`
+                        : `<span class="text-slate-300 text-xs">---</span>`;
+
                     return `
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="py-4 px-6 font-semibold text-slate-700">${t.name}</td>
@@ -354,6 +374,7 @@
                         </td>
                         <td class="py-4 px-6 text-center text-slate-600 font-bold">${t.retries || 0}</td>
                         <td class="py-4 px-6">${costHtml}</td>
+                        <td class="py-4 px-6 text-center">${actionHtml}</td>
                     </tr>`;
                 }).join('');
             } catch (e) { console.error(e); }
@@ -387,6 +408,28 @@
             document.getElementById('cartas').value = '';
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-rocket"></i> Iniciar Processamento';
+            loadDashboard();
+        });
+
+        document.getElementById('taskTableBody').addEventListener('click', async (e) => {
+            const btn = e.target.closest('.cancel-task-btn');
+            if (!btn) return;
+            const taskName = btn.getAttribute('data-cancel-task');
+            if (!taskName || !confirm(`Deseja realmente matar a tarefa "${taskName}"?`)) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+            await fetch(`/api/tasks/${encodeURIComponent(taskName)}/cancel`, { method: 'POST' });
+            loadDashboard();
+        });
+
+        document.getElementById('cancelAllBtn').addEventListener('click', async () => {
+            if (!confirm("Deseja realmente matar TODAS as tarefas em execução e na fila?")) return;
+            const btn = document.getElementById('cancelAllBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Cancelando...';
+            await fetch('/api/tasks/cancel-all', { method: 'POST' });
+            btn.innerHTML = '<i class="fa-solid fa-skull"></i> Matar Todas Ativas';
             loadDashboard();
         });
 

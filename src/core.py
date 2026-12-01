@@ -91,3 +91,27 @@ def save_state(tasks):
             conn.commit()
     except sqlite3.Error as e:
         logger.error(f"⚠️ Erro ao salvar banco: {e}")
+
+def mark_tasks_cancelled(task_names):
+    """Marca tarefas específicas como CANCELLED diretamente no SQLite."""
+    if not task_names:
+        return
+    try:
+        with get_db() as conn:
+            placeholders = ",".join("?" for _ in task_names)
+            conn.execute(
+                f"UPDATE tasks SET state = 'CANCELLED' WHERE name IN ({placeholders})",
+                list(task_names),
+            )
+            conn.commit()
+    except sqlite3.Error as e:
+        logger.error(f"⚠️ Erro ao cancelar tarefas no banco: {e}")
+
+def get_cancelled_names():
+    """Retorna o conjunto de nomes de tarefas atualmente marcadas como CANCELLED."""
+    try:
+        with get_db() as conn:
+            rows = conn.execute("SELECT name FROM tasks WHERE state = 'CANCELLED'").fetchall()
+            return {r["name"] for r in rows}
+    except sqlite3.Error:
+        return set()
