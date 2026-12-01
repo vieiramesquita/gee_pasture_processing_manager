@@ -10,17 +10,7 @@ import core, scheduler
 import threading # 🟢 Adicionado para controlo de processo único
 from loguru import logger
 
-import engine_s2_c4
-import engine_s2_c5
-import engine_s2_c5_v2_main
-import engine_s2_cenargen_v2_base
-import engine_ls_c11_year
-import engine_ls_c11_decade
-import engine_ls_c11_32dayMosaic_year
-import engine_ls_c11_32dayMosaic_decade
-import engine_ls_c11_32dayMosaic_decade_v2
-import engine_ls_c11_v2_decade
-import engine_ls_c12_pasture_discrimination
+from engines import ENGINES, build_task_config, dispatch_task
 
 app = FastAPI()
 
@@ -34,19 +24,11 @@ class TaskRequest(BaseModel):
     engine: str
 
 def task_dispatcher(config):
-    engine_type = config.get("engine_type")
-    if engine_type == "s2_c4": return engine_s2_c4.submit_task(config)
-    elif engine_type == "s2_c5": return engine_s2_c5.submit_task(config)
-    elif engine_type == "s2_c5_v2_main": return engine_s2_c5_v2_main.submit_task(config)
-    elif engine_type == "s2_cenargen_v2_base": return engine_s2_cenargen_v2_base.submit_task(config)
-    elif engine_type == "ls_c11_year": return engine_ls_c11_year.submit_task(config)
-    elif engine_type == "ls_c11_decade": return engine_ls_c11_decade.submit_task(config)
-    elif engine_type == "ls_c11_32dayMosaic_year": return engine_ls_c11_32dayMosaic_year.submit_task(config)
-    elif engine_type == "ls_c11_32dayMosaic_decade": return engine_ls_c11_32dayMosaic_decade.submit_task(config)
-    elif engine_type == "ls_c11_32dayMosaic_decade_v2": return engine_ls_c11_32dayMosaic_decade_v2.submit_task(config)
-    elif engine_type == "ls_c11_v2_decade": return engine_ls_c11_v2_decade.submit_task(config)
-    elif engine_type == "ls_c12_pasture_discrimination": return engine_ls_c12_pasture_discrimination.submit_task(config)
-    else: logger.error(f"Motor desconhecido: {engine_type}")
+    try:
+        return dispatch_task(config)
+    except ValueError as exc:
+        logger.error(str(exc))
+        return None
 
 def start_scheduler_if_needed():
     """Garante que a fila de processamento comece a rodar, evitando duplicações."""
@@ -81,35 +63,14 @@ def start(request: TaskRequest): # 🟢 BackgroundTasks removido daqui
     existing = {t["name"]: t["state"] for t in core.load_state()}
     new_configs = []
     
+    if request.engine not in ENGINES:
+        logger.error(f"Motor desconhecido na submissão: {request.engine}")
+        return {"message": f"Motor desconhecido: {request.engine}"}
+
     for c in request.cartas:
         for a in request.anos:
-            if request.engine == "s2_c4":
-                task_id, config = f"{c.strip()}_{a}", {"year": a, "carta": c.strip(), "engine_type": "s2_c4"}
-            elif request.engine == "s2_c5":
-                task_id, config = f"{c.strip()}_{a}", {"year": a, "carta": c.strip(), "engine_type": "s2_c5"}
-            elif request.engine == "s2_c5_v2_main":
-                task_id, config = f"{c.strip()}_{a}", {"year": a, "carta": c.strip(), "engine_type": "s2_c5_v2_main"}
-            elif request.engine == "s2_cenargen_v2_base":
-                task_id, config = f"{c.strip()}_{a}", {"year": a, "carta": c.strip(), "engine_type": "s2_cenargen_v2_base"}
-            elif request.engine == "ls_c11_year":
-                task_id, config = f"{c.strip()}_Y{a}", {"grid": c.strip(), "year": a, "engine_type": "ls_c11_year"}
-            elif request.engine == "ls_c11_decade":
-                task_id, config = f"{c.strip()}_D{a}", {"grid": c.strip(), "decade": a, "engine_type": "ls_c11_decade"}
-            elif request.engine == "ls_c11_32dayMosaic_year":
-                task_id, config = f"{c.strip()}_Y{a}", {"grid": c.strip(), "year": a, "engine_type": "ls_c11_32dayMosaic_year"}
-            elif request.engine == "ls_c11_32dayMosaic_decade":
-                task_id, config = f"{c.strip()}_D{a}", {"grid": c.strip(), "decade": a, "engine_type": "ls_c11_32dayMosaic_decade"}
-            elif request.engine == "ls_c11_32dayMosaic_decade_v2":
-                task_id, config = f"{c.strip()}_D{a}", {"grid": c.strip(), "decade": a, "engine_type": "ls_c11_32dayMosaic_decade_v2"}
-            elif request.engine == "ls_c11_v2_decade":
-                task_id, config = f"{c.strip()}_D{a}", {"grid": c.strip(), "decade": a, "engine_type": "ls_c11_v2_decade"}
-            elif request.engine == "ls_c12_pasture_discrimination":
-                task_id, config = f"{c.strip()}_Y{a}", {"grid": c.strip(), "year": a, "engine_type": "ls_c12_pasture_discrimination"}
-            else:
-                logger.error(f"Motor desconhecido na submissão: {request.engine}")
-                continue
+            task_id, config = build_task_config(request.engine, c, a)
 
-            
             if existing.get(task_id) not in ["RUNNING", "COMPLETED", "IN_QUEUE"]:
                 new_configs.append({
                     "name": task_id, "state": "IN_QUEUE", "config": config,
@@ -186,7 +147,7 @@ def clear():
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    index_path = Path(__file__).resolve().parent / "index.html"
+    index_path = Path(__file__).resolve().parent / "web" / "index.html"
     with open(index_path, "r", encoding="utf-8") as f: return f.read()
 
 if __name__ == "__main__":

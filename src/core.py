@@ -7,10 +7,12 @@ import ee
 from loguru import logger
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_FILE = str(BASE_DIR / "tasks_state.db")
+RUNTIME_DIR = BASE_DIR.parent / "runtime"
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+DB_FILE = str(RUNTIME_DIR / "tasks_state.db")
 GEE_URL = 'https://earthengine-highvolume.googleapis.com'
 
-logger.add(str(BASE_DIR / "app.log"), rotation="500 MB", level="INFO")
+logger.add(str(RUNTIME_DIR / "app.log"), rotation="500 MB", level="INFO")
 
 def init_gee(project_name=None):
     if not project_name:

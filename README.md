@@ -61,22 +61,32 @@ Este roadmap define os próximos passos para a automação total "Hands-Free", i
 
 - [ ]  Alertas automáticos via Telegram/Email em caso de inconsistências.
 
-## 📂 Visão Geral dos Ficheiros
-- `src/app.py`: Servidor API (FastAPI) e despachante de tarefas multisensor.
-- `src/core.py`: Infraestrutura de base de dados SQLite, logs e persistência de settings.
-- `src/scheduler.py`: Gatekeeper que controla o fluxo entre a fila local e a nuvem GEE.
-- `src/index.html`: Dashboard web de monitoramento e submissão.
-- `src/trigger_pipeline.py`: Sentinela para disparo pós-processamento.
-- `src/engine_s2_c4.py`: Motor de classificação Sentinel-2 C4.
-- `src/engine_s2_c5.py`: Motor de classificação Sentinel-2 C5.
-- `src/engine_s2_c5_v2_main.py`: Motor de classificação Sentinel-2 C5 v2 Main.
-- `src/engine_s2_cenargen_v2_base.py`: Motor de classificação Sentinel-2 Cenargen v2 Base.
-- `src/engine_ls_c11_year.py`: Motor Landsat C11 Anual.
-- `src/engine_ls_c11_decade.py`: Motor Landsat C11 Decadal.
-- `src/engine_ls_c11_32dayMosaic_year.py`: Motor Landsat C11 Mosaicos 32 dias (Anual).
-- `src/engine_ls_c11_32dayMosaic_decade.py`: Motor Landsat C11 Mosaicos 32 dias (Decadal).
-- `src/engine_ls_c11_32dayMosaic_decade_v2.py`: Motor Landsat C11 Mosaicos 32 dias v2 (Decadal).
-- `src/engine_ls_c11_v2_decade.py`: Motor Landsat C11 v2 Multiprobabilidade (Decadal).
-- `src/engine_ls_c12_pasture_discrimination.py`: Motor Landsat C12 Pasture Discrimination (Anual).
+## 📂 Estrutura do Projeto
+```text
+├── fig/                                # Imagens da documentação
+├── runtime/                            # Banco SQLite e logs locais (ignorado no Git)
+└── src/
+    ├── app.py                          # Servidor API (FastAPI) e despachante de tarefas
+    ├── core.py                         # Infraestrutura SQLite, logs e inicialização GEE
+    ├── scheduler.py                    # Gatekeeper que controla a fila local e nuvem GEE
+    ├── trigger_pipeline.py             # Sentinela para disparo pós-processamento
+    ├── web/
+    │   └── index.html                  # Dashboard web de monitoramento e submissão
+    └── engines/
+        ├── __init__.py                 # Registro central de motores (ENGINES)
+        ├── sentinel2/
+        │   ├── c4.py                   # Motor Sentinel-2 C4
+        │   ├── c5.py                   # Motor Sentinel-2 C5
+        │   ├── c5_v2_main.py           # Motor Sentinel-2 C5 v2 Main
+        │   └── cenargen_v2_base.py     # Motor Sentinel-2 Cenargen v2 Base
+        └── landsat/
+            ├── c11_year.py             # Motor Landsat C11 Anual
+            ├── c11_decade.py           # Motor Landsat C11 Decadal
+            ├── c11_v2_decade.py        # Motor Landsat C11 v2 Multiprobabilidade (Decadal)
+            ├── c11_32day_year.py       # Motor Landsat C11 Mosaicos 32 dias (Anual)
+            ├── c11_32day_decade.py     # Motor Landsat C11 Mosaicos 32 dias (Decadal)
+            ├── c11_32day_decade_v2.py  # Motor Landsat C11 Mosaicos 32 dias v2 (Decadal)
+            └── c12_pasture_discrimination.py # Motor Landsat C12 Pasture Discrimination (Anual)
+```
 
 Desenvolvido para fluxos de trabalho MapBiomas Pastagem.

@@ -1,4 +1,6 @@
-# Dados e Logs locais
+# Dados, Runtime e Logs locais
+runtime/
+archive/
 *.db
 *.sqlite
 *.sqlite3
