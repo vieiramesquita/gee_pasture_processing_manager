@@ -2,7 +2,7 @@
 
 from fastapi import FastAPI
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from pathlib import Path
 from fastapi.responses import HTMLResponse
 import ee
@@ -23,6 +23,9 @@ class TaskRequest(BaseModel):
     cartas: List[str]
     anos: List[int]
     engine: str
+    export_target: Optional[str] = "drive"
+    drive_folder: Optional[str] = None
+    gcs_bucket: Optional[str] = None
 
 def task_dispatcher(config):
     try:
@@ -70,7 +73,14 @@ def start(request: TaskRequest): # 🟢 BackgroundTasks removido daqui
 
     for c in request.cartas:
         for a in request.anos:
-            task_id, config = build_task_config(request.engine, c, a)
+            task_id, config = build_task_config(
+                request.engine,
+                c,
+                a,
+                export_target=request.export_target,
+                drive_folder=request.drive_folder,
+                gcs_bucket=request.gcs_bucket,
+            )
 
             if existing.get(task_id) not in ["RUNNING", "COMPLETED", "IN_QUEUE"]:
                 new_configs.append({

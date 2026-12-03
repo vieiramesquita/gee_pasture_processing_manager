@@ -82,6 +82,21 @@
                 </div>
 
                 <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-1">Destino de Exportação</label>
+                    <select id="exportTargetSelector"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition-all bg-white text-sm">
+                        <option value="drive" selected>Google Drive</option>
+                        <option value="gcs">Google Cloud Storage (Bucket)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label id="exportDestLabel" class="block text-sm font-medium text-slate-600 mb-1">Pasta no Google Drive</label>
+                    <input type="text" id="exportDestInput" placeholder="MAPBIOMAS_PASTURE_EXPORT"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm font-mono">
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium text-slate-600 mb-1">Anos/Décadas</label>
                     <input type="text" id="anos" placeholder="Ex: 2020, 2021" required
                         class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
@@ -380,12 +395,28 @@
             } catch (e) { console.error(e); }
         }
 
+        document.getElementById('exportTargetSelector').addEventListener('change', (e) => {
+            const label = document.getElementById('exportDestLabel');
+            const input = document.getElementById('exportDestInput');
+            if (e.target.value === 'gcs') {
+                label.textContent = 'Bucket GCS';
+                input.placeholder = 'mapbiomas-public-temp';
+            } else {
+                label.textContent = 'Pasta no Google Drive';
+                input.placeholder = 'MAPBIOMAS_PASTURE_EXPORT';
+            }
+        });
+
         document.getElementById('taskForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const projeto = localStorage.getItem('gee_project_name');
             if (!projeto) { checkProject(); return; }
 
             const engine = document.getElementById('engineSelector').value;
+            const export_target = document.getElementById('exportTargetSelector').value;
+            const destVal = document.getElementById('exportDestInput').value.trim();
+            const drive_folder = export_target === 'drive' && destVal ? destVal : null;
+            const gcs_bucket = export_target === 'gcs' && destVal ? destVal : null;
             const btn = document.getElementById('submitBtn');
             const anosInput = document.getElementById('anos').value;
             const cartasInput = document.getElementById('cartas').value;
@@ -401,7 +432,7 @@
             await fetch('/api/start', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ projeto, anos, cartas, engine })
+                body: JSON.stringify({ projeto, anos, cartas, engine, export_target, drive_folder, gcs_bucket })
             });
 
             document.getElementById('anos').value = '';

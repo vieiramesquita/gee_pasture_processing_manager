@@ -1,7 +1,11 @@
 """Central registry and dispatcher for GEE classification engines."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Tuple
+from pathlib import PurePosixPath
+from typing import Any, Callable, Dict, Optional, Tuple
+
+import ee
 
 from engines.landsat import (
     c11_32day_decade,
@@ -40,17 +44,92 @@ ENGINES: Dict[str, EngineSpec] = {
 }
 
 
-def build_task_config(engine_type: str, region_code: str, period: int) -> Tuple[str, Dict[str, Any]]:
+def build_task_config(
+    engine_type: str,
+    region_code: str,
+    period: int,
+    export_target: Optional[str] = None,
+    drive_folder: Optional[str] = None,
+    gcs_bucket: Optional[str] = None,
+) -> Tuple[str, Dict[str, Any]]:
     """Build (task_id, config) for a given engine, region code, and year/decade."""
     spec = ENGINES[engine_type]
     clean_code = region_code.strip()
     task_id = f"{clean_code}_{spec.id_prefix}{period}"
-    config = {
+    config: Dict[str, Any] = {
         spec.region_key: clean_code,
         spec.period_key: period,
         "engine_type": engine_type,
     }
+    if export_target:
+        config["export_target"] = export_target
+    if drive_folder:
+        config["drive_folder"] = drive_folder.strip()
+    if gcs_bucket:
+        config["gcs_bucket"] = gcs_bucket.strip()
     return task_id, config
+
+
+@contextmanager
+def _export_target_override(config: Dict[str, Any]):
+    """Permite alternar dinamicamente entre Google Drive e Cloud Storage sem duplicar código nos engines."""
+    export_target = config.get("export_target")
+    if not export_target:
+        yield
+        return
+
+    orig_to_gcs = ee.batch.Export.image.toCloudStorage
+    orig_to_drive = ee.batch.Export.image.toDrive
+
+    def _to_drive_wrapper(*args, **kwargs):
+        if export_target == "gcs":
+            bucket = config.get("gcs_bucket") or "mapbiomas-public-temp"
+            desc = kwargs.get("description") or "export"
+            prefix = kwargs.get("fileNamePrefix") or desc
+            gcs_kwargs = {
+                "image": kwargs["image"],
+                "description": desc,
+                "bucket": bucket,
+                "fileNamePrefix": prefix,
+                "region": kwargs.get("region"),
+                "scale": kwargs.get("scale"),
+                "maxPixels": kwargs.get("maxPixels"),
+                "crs": kwargs.get("crs"),
+            }
+            return orig_to_gcs(**{k: v for k, v in gcs_kwargs.items() if v is not None})
+
+        if config.get("drive_folder"):
+            kwargs["folder"] = config["drive_folder"]
+        return orig_to_drive(*args, **kwargs)
+
+    def _to_gcs_wrapper(*args, **kwargs):
+        if export_target == "drive":
+            desc = kwargs.get("description") or "export"
+            prefix = kwargs.get("fileNamePrefix") or desc
+            inferred_folder = PurePosixPath(prefix).parent.name or "MAPBIOMAS_PASTURE_EXPORT"
+            drive_kwargs = {
+                "image": kwargs["image"],
+                "description": desc,
+                "folder": config.get("drive_folder") or inferred_folder,
+                "fileNamePrefix": desc,
+                "region": kwargs.get("region"),
+                "scale": kwargs.get("scale"),
+                "maxPixels": kwargs.get("maxPixels"),
+                "crs": kwargs.get("crs"),
+            }
+            return orig_to_drive(**{k: v for k, v in drive_kwargs.items() if v is not None})
+
+        if config.get("gcs_bucket"):
+            kwargs["bucket"] = config["gcs_bucket"]
+        return orig_to_gcs(*args, **kwargs)
+
+    ee.batch.Export.image.toDrive = _to_drive_wrapper
+    ee.batch.Export.image.toCloudStorage = _to_gcs_wrapper
+    try:
+        yield
+    finally:
+        ee.batch.Export.image.toDrive = orig_to_drive
+        ee.batch.Export.image.toCloudStorage = orig_to_gcs
 
 
 def dispatch_task(config: Dict[str, Any]) -> Dict[str, Any]:
@@ -59,4 +138,5 @@ def dispatch_task(config: Dict[str, Any]) -> Dict[str, Any]:
     spec = ENGINES.get(engine_type)
     if not spec:
         raise ValueError(f"Motor desconhecido: {engine_type}")
-    return spec.submit_fn(config)
+    with _export_target_override(config):
+        return spec.submit_fn(config)
